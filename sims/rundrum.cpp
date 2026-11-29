@@ -86,8 +86,8 @@ int SetDrumGeometry(DrumGeometry* drum, const ConfigParameters& cp) {
 		return -1;
 	}
 
-	// Ring particles are half the diameter of a nominal grain
-	drum->grad = cp.grad / 2.0;
+	// Ring particles are the diameter of a nominal grain
+	drum->grad = cp.grad;
 
 	// Estimate the radius of the drum particle-ring needed to preserve the drum inner diameter
 	double crad = cp.clength_x / 2.0 + drum->grad;
