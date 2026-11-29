@@ -24,9 +24,6 @@
 // - Walls have negetive ID numbers (ID < 0)
 // - Particles have positive ID numbers (ID >= 0)
 //
-// TO DO:
-// - Particle size in drum should be radius = cp.grad * 0.99
-//
 // =============================================================================
 
 // Header and include files
@@ -55,6 +52,7 @@ using namespace chrono::collision;
 
 // Geometric properties of the drum, derived from the config file values
 typedef struct DrumGeometry {
+	double grad = 0.0;		/// Radius of the particles that make up the drum particle-ring
 	double crad = 0.0;		/// Radius of the drum particle-ring (measured to the center of the ring particles)
 	double crado = 0.0;		/// Drum outer radius
 	double ciw = 0.0;		/// Inner width of drum
@@ -65,17 +63,20 @@ typedef struct DrumGeometry {
 
 
 int SetDrumGeometry(DrumGeometry* drum, const ConfigParameters& cp) {
-	// Estimate the radius of the drum particle-ring needed to preserve the drum inner diameter
-	double crad = cp.clength_x / 2.0 + cp.grad;
+	// Ring particles are half the diameter of a nominal grain
+	drum->grad = cp.grad / 2.0;
 
-	drum->sftw = 2.0 * cp.grad * sin(CH_C_PI / 3.0);
-	drum->numd = (int)round(CH_C_PI / asin(cp.grad / crad));
-	drum->numw = (int)round((cp.clength_y - 2.0 * cp.grad) / drum->sftw + 1.0);
+	// Estimate the radius of the drum particle-ring needed to preserve the drum inner diameter
+	double crad = cp.clength_x / 2.0 + drum->grad;
+
+	drum->sftw = 2.0 * drum->grad * sin(CH_C_PI / 3.0);
+	drum->numd = (int)round(CH_C_PI / asin(drum->grad / crad));
+	drum->numw = (int)round((cp.clength_y - 2.0 * drum->grad) / drum->sftw + 1.0);
 
 	// Actual radius of the particle-ring, outer radius, and inner width of the drum
-	drum->crad = cp.grad / sin(CH_C_PI / drum->numd);
-	drum->crado = drum->crad + cp.grad;
-	drum->ciw = (drum->numw - 1.0) * drum->sftw + 2.0 * cp.grad;
+	drum->crad = drum->grad / sin(CH_C_PI / drum->numd);
+	drum->crado = drum->crad + drum->grad;
+	drum->ciw = (drum->numw - 1.0) * drum->sftw + 2.0 * drum->grad;
 
 	return 0;
 }
@@ -220,7 +221,7 @@ std::pair<size_t, size_t> AddDrum(ChSystemMulticoreSMC* msystem, const ConfigPar
 	wlist.first = msystem->Get_bodylist().size();
 
 	// Angle between spheres on the drum particle-ring
-	double theta = 2.0 * asin(cp.grad / drum.crad);
+	double theta = 2.0 * asin(drum.grad / drum.crad);
 
 	// Positions of the stator and rotor plates along the drum axis
 	double hthick = cp.cthickness / 2.0;
@@ -260,9 +261,15 @@ std::pair<size_t, size_t> AddDrum(ChSystemMulticoreSMC* msystem, const ConfigPar
 	msystem->AddBody(rotor);
 
 	// ADD ROTOR PARTICLE RING (particle-wall contacts use particle-particle material properties)
+	// The ring body is assigned the mass and inertia of a single ring particle (radius drum.grad, density cp.grho)
+	double rrad = 0.999 * drum.grad;
+	double rmass = cp.grho * (4.0 / 3.0) * CH_C_PI * Pow(rrad, 3.0);
+	ChVector<> rinertia = 0.4 * rmass * Pow(rrad, 2.0) * ChVector<>(1, 1, 1);
+
 	auto pring = std::shared_ptr<ChBody>(msystem->NewBody());
 	pring->SetIdentifier(--id);
-	pring->SetMass(cp.gmass);
+	pring->SetMass(rmass);
+	pring->SetInertiaXX(rinertia);
 	pring->SetPos(VNULL);
 	pring->SetRot(QUNIT);
 	pring->SetBodyFixed(true);
@@ -272,13 +279,13 @@ std::pair<size_t, size_t> AddDrum(ChSystemMulticoreSMC* msystem, const ConfigPar
 	for (int i = 0; i < drum.numd; ++i) {
 		for (int j = 0; j < drum.numw; ++j) {
 			double posx = drum.crad * sin(theta * i + (theta / 2.0) * (j % 2));
-			double posy = drum.ciw / 2.0 - cp.grad - drum.sftw * j;
+			double posy = drum.ciw / 2.0 - drum.grad - drum.sftw * j;
 			double posz = drum.crad * cos(theta * i + (theta / 2.0) * (j % 2));
-			utils::AddSphereGeometry(pring.get(), cp.mat_pp, cp.grad, ChVector<>(posx, posy, posz), QUNIT, false);
+			utils::AddSphereGeometry(pring.get(), cp.mat_pp, rrad, ChVector<>(posx, posy, posz), QUNIT, false);
 
 			#ifdef CHRONO_IRRLICHT
 			auto mvisual = chrono_types::make_shared<ChSphereShape>();
-			mvisual->GetSphereGeometry().rad = cp.grad;
+			mvisual->GetSphereGeometry().rad = rrad;
 			mvisual->SetColor(ChColor(0.1f, 0.1f, 0.1f));
 			pring->AddVisualShape(mvisual, ChFrame<>(ChVector<>(posx, posy, posz)));
 			#endif
