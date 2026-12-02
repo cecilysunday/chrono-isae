@@ -20,6 +20,8 @@
 %                               "front". Default: all three
 %           'SliceThickness'    Slab thickness (mm). Default: 2 mean grain
 %                               diameters
+%           'MirrorFront'       true: mirror the front view (seen from +y).
+%                               Default: false
 % OUTPUTS   F                   Figure handle
 %
 % EXAMPLES  view_static(dat,container,rpath);
@@ -41,6 +43,7 @@ arguments
     opts.Slice double = []
     opts.SliceViews string = ["top","side","front"]
     opts.SliceThickness (1,1) double = NaN
+    opts.MirrorFront (1,1) logical = false
 end
 
 % Filter data by grains only
@@ -62,7 +65,8 @@ F = figure('Name','positions','Units','centimeters','Position',[2 2 17 17]);
 T = tiledlayout(F, 2, 2, 'TileSpacing','compact', 'Padding','compact');
 plot_size_hist(nexttile(T, 1), 2*r, C(1,:));
 draw_triple_view(T, P, r, geo, gcol, 'Slice', opts.Slice, ...
-    'SliceViews', opts.SliceViews, 'SliceThickness', opts.SliceThickness);
+    'SliceViews', opts.SliceViews, 'SliceThickness', opts.SliceThickness, ...
+    'MirrorFront', opts.MirrorFront);
 plot_format(F, 'PanelLabelLocation', 'outside');
 
 % Save plot

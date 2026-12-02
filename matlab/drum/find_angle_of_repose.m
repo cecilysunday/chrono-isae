@@ -25,6 +25,10 @@
 %                               the frames of an animation)
 %           'DepthPlot'         true (default): make (and save) figure 2.
 %                               false: skip it; S.F(2) is then empty
+%           'MirrorFront'       true: draw figure 1 as seen from +y (x
+%                               increases to the left), the mirror image of
+%                               the default view from -y. The angle is
+%                               unchanged. Default: false
 % OUTPUTS   theta               Mean angle of repose over all slices (deg)
 %           err                 Standard error of that mean (deg):
 %                               std(slice angles) / sqrt(number of slices)
@@ -66,6 +70,7 @@ arguments
     opts.Trim (1,1) double {mustBeInRange(opts.Trim, 0, 0.49)} = 0.15
     opts.Labels (1,1) logical = true
     opts.DepthPlot (1,1) logical = true
+    opts.MirrorFront (1,1) logical = false
 end
 
 % Grains only
@@ -132,7 +137,11 @@ F = gobjects(1, 2);
 F(1) = figure('Name','angle_of_repose','Units','centimeters','Position',[2 2 12 12]);
 ax = axes(F(1));
 in = abs(P(:,2) - yc(kmid)) <= t/2;
-ztop = draw_single_view(ax, P(in,:), r(in), geo, blue, 2, 1, 3, -1);
+% Viewer at -y (default) or +y (mirrored)
+side = -1;
+if opts.MirrorFront, side = 1; end
+ztop = draw_single_view(ax, P(in,:), r(in), geo, blue, 2, 1, 3, side);
+if opts.MirrorFront, ax.XDir = 'reverse'; end
 xs = P(fm.idx,1);
 draw_circles(ax, xs, P(fm.idx,3), ztop, r(fm.idx), red);
 xl = [min(xs), max(xs)] + [-1 1]*0.1*(max(xs) - min(xs));

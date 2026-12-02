@@ -89,6 +89,7 @@ arguments
     opts.Slice double = []
     opts.SliceViews string = ["top","side","front"]
     opts.SliceThickness (1,1) double = NaN
+    opts.MirrorFront (1,1) logical = false
     opts.HistEdges double = []
     opts.HistYMax (1,1) double = NaN
 end
@@ -160,7 +161,7 @@ T = tiledlayout(F, 2, 2, 'TileSpacing','compact', 'Padding','compact');
     C(1,:), red, opts.HistEdges(:)', opts.HistYMax);
 AX = draw_triple_view(T, P, r, get_container_geometry(container, P, r), rgb, ...
     'Slice', opts.Slice, 'SliceViews', opts.SliceViews, ...
-    'SliceThickness', opts.SliceThickness);
+    'SliceThickness', opts.SliceThickness, 'MirrorFront', opts.MirrorFront);
 for ax = AX
     colormap(ax, cmap);
     if islog, ax.ColorScale = 'log'; end

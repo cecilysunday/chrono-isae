@@ -13,6 +13,9 @@
 %                               "front". Default: all three
 %           'SliceThickness'    Slab thickness (mm). Default: 3 mean grain
 %                               diameters
+%           'MirrorFront'       true: draw the front view as seen from +y
+%                               (x increases to the left), the mirror image
+%                               of the default view from -y. Default: false
 % OUTPUTS   AX                  The three axes [top, side, front]
 %
 % NOTES     - Each view is drawn by draw_single_view
@@ -36,6 +39,7 @@ arguments
     opts.Slice double = []
     opts.SliceViews string {mustBeMember(opts.SliceViews, ["top","side","front"])} = ["top","side","front"]
     opts.SliceThickness (1,1) double = NaN
+    opts.MirrorFront (1,1) logical = false
 end
 
 % Slicing
@@ -56,8 +60,8 @@ percol = ~isequal(size(col), [1 3]);
 % {tile, title, key, viewing axis, horizontal axis, vertical axis, side}
 % 'side' is where the viewer sits along the viewing axis (+1 or -1),
 % chosen so (horizontal, vertical, toward viewer) is right-handed
-views = {2, 'Top view',   "top",   3, 1, 2,  1;     % from +z: x right, y up
-         3, 'Side view',  "side",  1, 2, 3, -1;     % from -x: y right, z up
+views = {2, 'Top view',   "top",   3, 1, 2, 1;     % from +z: x right, y up
+         3, 'Side view',  "side",  1, 2, 3, 1;     % from -x: y right, z up
          4, 'Front view', "front", 2, 1, 3, -1};    % from -y: x right, z up
 names = 'xyz';
 
@@ -65,6 +69,11 @@ AX = gobjects(1, size(views,1));
 for k = 1:size(views,1)
     [tile, name, key, a, h, v, s] = views{k,:};
     AX(k) = nexttile(T, tile);
+
+    % Mirrored front view: the viewer moves to +y, so flip which grains are
+    % nearest (s) and reverse the horizontal axis below
+    mirror = opts.MirrorFront && key == "front";
+    if mirror, s = -s; end
 
     % Grains in this view: all, or the slab normal to the viewing axis
     m   = true(size(r));
@@ -78,6 +87,10 @@ for k = 1:size(views,1)
     if percol, c = col(m,:); end
 
     draw_single_view(AX(k), P(m,:), r(m), geo, c, a, h, v, s);
+    if mirror
+        AX(k).XDir = 'reverse';
+        name = [name ' (mirrored)'];
+    end
     title(AX(k), name);
     if ~isempty(sub)
         subtitle(AX(k), sub);
